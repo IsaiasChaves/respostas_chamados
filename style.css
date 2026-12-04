@@ -1219,6 +1219,7 @@
             flex: none; width: 32px; height: 32px; border-radius: 6px; cursor: pointer;
             border: 1px solid var(--input-border); background: var(--model-btn-bg); color: var(--model-btn-text);
         }
+        .adm-mini.adm-remove { width: auto; padding: 0 10px; font-size: 0.82rem; }
         .adm-mini:disabled { opacity: 0.35; cursor: default; }
         .adm-mini:not(:disabled):hover { border-color: var(--accent); }
         .adm-add {
@@ -1400,9 +1401,11 @@
         .perfis label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
         .table-wrap { overflow-x: auto; }
         .users-table { width: 100%; border-collapse: collapse; font-size: 0.9rem; color: var(--preview-text); }
-        .users-table th { text-align: left; padding: 8px; border-bottom: 2px solid var(--preview-border); color: var(--label-color); font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.3px; }
-        .users-table td { padding: 8px; border-bottom: 1px solid var(--preview-border); }
+        .users-table th { text-align: left; padding: 8px; border-bottom: 2px solid var(--preview-border); color: var(--label-color); font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0; }
+        .users-table td { padding: 7px 6px; border-bottom: 1px solid var(--preview-border); }
         .users-table .user-check { text-align: center; }
+        .users-table .user-situacao { text-align: center; font-size: 0.85rem; }
+        .users-table .user-inactive .user-situacao { color: var(--danger); font-weight: bold; }
         .users-table th:nth-child(n+3) { text-align: center; }
         .user-login { color: var(--label-color); font-family: monospace; }
         .user-inactive td { opacity: 0.5; }
@@ -1444,8 +1447,10 @@
         }
         #conta-overlay.hidden, #senha-overlay.hidden { display: none; }
         .user-senha { white-space: nowrap; font-size: 0.82rem; }
-        .user-action { white-space: nowrap; }
-        .user-action button { margin: 2px 2px 2px 0; }
+        .user-action { width: 1%; }
+        .user-action button { margin: 2px 2px 2px 0; padding: 6px 10px; font-size: 0.8rem; white-space: nowrap; }
+        .user-action-box { display: flex; flex-direction: column; gap: 4px; width: 112px; }
+        .user-action-box button { margin: 0; width: 100%; }
         .user-pass { padding: 6px 10px; font-size: 0.8rem; }
         .senhas-box {
             margin-top: 14px; padding: 14px 16px; border-radius: 8px;

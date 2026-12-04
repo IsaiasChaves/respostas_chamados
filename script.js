@@ -913,7 +913,7 @@ Permaneço à disposição para quaisquer esclarecimentos.` },
     function showChangePassword(obrigatorio) {
         changeMandatory = !!obrigatorio;
         document.getElementById('senha-hint').textContent = obrigatorio
-            ? 'Você entrou com uma senha provisória. Crie sua senha pessoal para continuar.'
+            ? 'Você entrou com a senha de primeiro acesso (ou resetada). Crie sua senha pessoal para continuar.'
             : 'Escolha uma nova senha.';
         document.getElementById('senha-cancel').classList.toggle('hidden', changeMandatory);
         ['senha-atual', 'senha-nova', 'senha-nova2'].forEach(id => { document.getElementById(id).value = ''; });
@@ -956,7 +956,23 @@ Permaneço à disposição para quaisquer esclarecimentos.` },
     // Respostas com campos enviam o texto com as senhas escondidas.
     const METRICS_QUEUE_KEY = 'metricas_pendentes';
     let metricsSending = false;
-    let lastCopy = null; // evita registrar a mesma resposta, sem alteração, em menos de 15s
+    // Cópias repetidas: a mesma resposta, com exatamente o mesmo texto, não é registrada de novo
+    // dentro de 5 segundos (resposta sem campos) ou 4 minutos (resposta com campos).
+    // Qualquer alteração no texto conta como um registro novo.
+    const RECENT_COPIES_KEY = 'copias_recentes';
+    function isRepeatedCopy(sys, mod, text) {
+        const now = Date.now();
+        const temCampos = ((database[sys] && database[sys][mod] && database[sys][mod].inputs) || []).length > 0;
+        const janela = temCampos ? 4 * 60 * 1000 : 5 * 1000;
+        let recentes = {};
+        try { recentes = JSON.parse(localStorage.getItem(RECENT_COPIES_KEY) || '{}') || {}; } catch (e) {}
+        Object.keys(recentes).forEach(k => { if (now - recentes[k] > 4 * 60 * 1000) delete recentes[k]; });
+        const chave = (getLogin() || '') + '|' + sys + '|' + mod + '|' + String(text);
+        const repetida = recentes[chave] !== undefined && now - recentes[chave] < janela;
+        if (!repetida) recentes[chave] = now; // a janela conta a partir do primeiro registro
+        try { localStorage.setItem(RECENT_COPIES_KEY, JSON.stringify(recentes)); } catch (e) {}
+        return repetida;
+    }
 
     function getModelLabel(sys, mod) {
         const btn = document.querySelector(`#${sys}-models .model-btn[onclick*="'${mod}'"]`);
@@ -981,8 +997,7 @@ Permaneço à disposição para quaisquer esclarecimentos.` },
     // editado = true quando a pessoa alterou o texto à mão (diferente do que o modelo + campos geraram)
     function registerUse(sys, mod, text, editado) {
         const now = Date.now();
-        if (lastCopy && lastCopy.sys === sys && lastCopy.mod === mod && lastCopy.text === text && now - lastCopy.ts < 15000) return;
-        lastCopy = { sys, mod, text, ts: now };
+        if (isRepeatedCopy(sys, mod, text)) return;
         // Só grava o texto quando ele difere do padrão (campos preenchidos ou edição manual).
         // Texto padrão sem alteração não é gravado: apenas conta o uso.
         const saveText = isEdited(sys, mod, text);
@@ -1164,13 +1179,6 @@ Permaneço à disposição para quaisquer esclarecimentos.` },
                 c.textContent = g.total;
                 c.title = 'Vezes usada';
                 sum.appendChild(c);
-                if (g.editadas > 0) {
-                    const ed = document.createElement('span');
-                    ed.className = 'hist-edited';
-                    ed.textContent = `✎ ${g.editadas}`;
-                    ed.title = g.editadas === 1 ? 'Editada à mão 1 vez antes de copiar' : `Editada à mão ${g.editadas} vezes antes de copiar`;
-                    sum.appendChild(ed);
-                }
                 det.appendChild(sum);
                 // As respostas do grupo são carregadas só quando ele é aberto
                 det.addEventListener('toggle', () => { if (det.open && !det.dataset.loaded) loadGroupItems(det, g.chave); });
@@ -1224,7 +1232,6 @@ Permaneço à disposição para quaisquer esclarecimentos.` },
         const uses = document.createElement('span');
         uses.className = 'hist-uses';
         uses.textContent = it.vezes === 1 ? 'Usada 1 vez' : `Usada ${it.vezes} vezes`;
-        if (it.editadas > 0) uses.textContent += it.editadas === it.vezes ? ' · ✎ editada à mão' : ` · ✎ editada à mão ${it.editadas}x`;
         meta.append(left, uses);
         entry.appendChild(meta);
 
@@ -1696,7 +1703,7 @@ Permaneço à disposição para quaisquer esclarecimentos.` },
         if (editorIsNew) {
             const o = document.createElement('option');
             o.value = '__nova';
-            o.textContent = '➕ Nova resposta (ainda não salva)';
+            o.textContent = 'Nova resposta (ainda não salva)';
             selMod.appendChild(o);
             selMod.value = '__nova';
         } else {
@@ -1829,6 +1836,7 @@ Permaneço à disposição para quaisquer esclarecimentos.` },
                 b.type = 'button';
                 b.className = 'adm-mini';
                 b.textContent = txt;
+                if (txt === 'Remover') b.classList.add('adm-remove');
                 b.title = title;
                 b.disabled = !!disabled;
                 b.onclick = fn;
@@ -1837,7 +1845,7 @@ Permaneço à disposição para quaisquer esclarecimentos.` },
             row.append(inp, lab,
                 btn('↑', 'Subir', () => { [defRows[i - 1], defRows[i]] = [defRows[i], defRows[i - 1]]; renderDefRows(); }, i === 0),
                 btn('↓', 'Descer', () => { [defRows[i + 1], defRows[i]] = [defRows[i], defRows[i + 1]]; renderDefRows(); }, i === defRows.length - 1),
-                btn('✕', 'Remover campo', () => { defRows.splice(i, 1); renderDefRows(); }));
+                btn('Remover', 'Remover campo', () => { defRows.splice(i, 1); renderDefRows(); }));
             box.appendChild(row);
         });
         document.getElementById('me-def-add').disabled = defRows.length >= 10;
@@ -1912,11 +1920,11 @@ Permaneço à disposição para quaisquer esclarecimentos.` },
         if (!texto.trim()) { st.textContent = 'O texto não pode ficar vazio.'; return; }
         const ok = await sendAdmin({ acao: 'modelo', chave: key, texto },
             cfg => cfg.modelos && cfg.modelos[key] && sameText(cfg.modelos[key].texto, texto),
-            'Texto salvo ✓ Já vale para toda a equipe (quem estiver com o site aberto verá ao recarregar).', st);
+            'Texto salvo. Já vale para toda a equipe (quem estiver com o site aberto verá ao recarregar).', st);
         if (ok && editorKey === key) {
             const [sys, mod] = key.split('|');
             openModelEditor(sys, mod);
-            st.textContent = 'Texto salvo ✓ Já vale para toda a equipe (quem estiver com o site aberto verá ao recarregar).';
+            st.textContent = 'Texto salvo. Já vale para toda a equipe (quem estiver com o site aberto verá ao recarregar).';
         }
     }
 
@@ -1952,8 +1960,8 @@ Permaneço à disposição para quaisquer esclarecimentos.` },
         if (ok && editorKey === key) {
             openModelEditor(sys, mod);
             st.textContent = foiNova
-                ? `Resposta criada ✓ O botão "${nome}" já aparece em ${SYSTEM_NAMES[sys] || sys} (quem estiver com o site aberto verá ao recarregar).`
-                : 'Resposta salva ✓ Já vale para toda a equipe (quem estiver com o site aberto verá ao recarregar).';
+                ? `Resposta criada. O botão "${nome}" já aparece em ${SYSTEM_NAMES[sys] || sys} (quem estiver com o site aberto verá ao recarregar).`
+                : 'Resposta salva. Já vale para toda a equipe (quem estiver com o site aberto verá ao recarregar).';
         }
     }
 
@@ -1968,7 +1976,7 @@ Permaneço à disposição para quaisquer esclarecimentos.` },
             cfg => !(cfg.novos || []).some(n => n.chave === key), '', st);
         if (ok) {
             openModelEditor(sys, Object.keys(database[sys])[0]);
-            document.getElementById('me-status').textContent = `Resposta "${nome}" excluída ✓`;
+            document.getElementById('me-status').textContent = `Resposta "${nome}" excluída.`;
         }
     }
 
@@ -1983,7 +1991,7 @@ Permaneço à disposição para quaisquer esclarecimentos.` },
         if (ok && editorKey === key) {
             const [sys, mod] = key.split('|');
             openModelEditor(sys, mod);
-            st.textContent = 'Texto original restaurado ✓';
+            st.textContent = 'Texto original restaurado.';
         }
     }
 
@@ -2102,6 +2110,7 @@ Permaneço à disposição para quaisquer esclarecimentos.` },
                 b.type = 'button';
                 b.className = 'adm-mini';
                 b.textContent = txt;
+                if (txt === 'Remover') b.classList.add('adm-remove');
                 b.title = title;
                 b.disabled = !!disabled;
                 b.onclick = fn;
@@ -2109,7 +2118,7 @@ Permaneço à disposição para quaisquer esclarecimentos.` },
             };
             row.appendChild(btn('↑', 'Subir', () => { [rows[i - 1], rows[i]] = [rows[i], rows[i - 1]]; renderAdmList(kind); }, i === 0));
             row.appendChild(btn('↓', 'Descer', () => { [rows[i + 1], rows[i]] = [rows[i], rows[i + 1]]; renderAdmList(kind); }, i === rows.length - 1));
-            row.appendChild(btn('✕', 'Remover', () => { rows.splice(i, 1); renderAdmList(kind); }));
+            row.appendChild(btn('Remover', 'Remover', () => { rows.splice(i, 1); renderAdmList(kind); }));
             box.appendChild(row);
         });
     }
@@ -2148,7 +2157,7 @@ Permaneço à disposição para quaisquer esclarecimentos.` },
         if (!utilidades.length || !documentos.length) { st.textContent = 'As listas não podem ficar vazias.'; return; }
         const ok = await sendAdmin({ acao: 'links', utilidades, documentos },
             cfg => cfg.links && cfg.links.utilidades.length === utilidades.length && cfg.links.documentos.length === documentos.length,
-            'Links e documentos salvos ✓', st);
+            'Links e documentos salvos.', st);
         if (ok) fillAdminPanel();
     }
 
@@ -2158,7 +2167,7 @@ Permaneço à disposição para quaisquer esclarecimentos.` },
         if (!lista.length) { st.textContent = 'A lista não pode ficar vazia.'; return; }
         const ok = await sendAdmin({ acao: 'orgaos', orgaos: lista },
             cfg => cfg.orgaos && cfg.orgaos.lista.length === lista.length,
-            'Lista de órgãos salva ✓', st);
+            'Lista de órgãos salva.', st);
         if (ok) fillAdminPanel();
     }
 
@@ -2187,62 +2196,13 @@ Permaneço à disposição para quaisquer esclarecimentos.` },
 
     function allUsers() { return remoteConfig.usuarios || []; }
 
-    // Sugestão de senha provisória: 6 caracteres fáceis de ditar (sem l/1, O/0)
-    function tempPassword() {
-        const A = 'abcdefghjkmnpqrstuvwxyz23456789';
-        const r = () => crypto.getRandomValues(new Uint32Array(1))[0] % A.length;
-        let s = '';
-        for (let i = 0; i < 6; i++) s += A[r()];
-        return s;
-    }
-
-    // Pergunta a senha provisória (já vem com uma sugestão). Mínimo de 4 caracteres, qualquer coisa.
-    function askTempPassword(nome) {
-        let sugestao = tempPassword();
-        while (true) {
-            const v = prompt(`Senha provisória para ${nome} (mínimo 4 caracteres).\nPode usar a sugestão ou digitar outra. A senha atual deixa de valer e a pessoa sai do sistema em todos os computadores.`, sugestao);
-            if (v === null) return null;
-            if (v.length >= 4 && v.length <= 72) return v;
-            alert('A senha provisória precisa ter de 4 a 72 caracteres.');
-            sugestao = v;
-        }
-    }
-
-    // Mostra senhas provisórias UMA vez, para quem administra repassar (não ficam guardadas em lugar nenhum)
-    function showTempPasswords(lista) {
-        const box = document.getElementById('users-senhas');
-        box.innerHTML = '';
-        if (!lista.length) { box.classList.add('hidden'); return; }
-        box.appendChild(el('strong', null, lista.length === 1 ? 'Senha provisória gerada' : `${lista.length} senhas provisórias geradas`));
-        box.appendChild(el('p', 'admin-help', 'Anote ou copie agora: elas não aparecem de novo. Cada pessoa vai criar a própria senha no primeiro acesso.'));
-        const t = el('table', 'users-table senhas-table');
-        lista.forEach(([nome, login, senha]) => {
-            const tr = el('tr');
-            tr.append(el('td', null, nome), el('td', 'user-login', login), el('td', 'senha-temp', senha));
-            t.appendChild(tr);
-        });
-        box.appendChild(t);
-        const acoes = el('div', 'admin-actions');
-        const copiar = el('button', 'me-secondary', '📋 Copiar');
-        copiar.type = 'button';
-        copiar.onclick = () => {
-            const txt = lista.map(([nome, login, senha]) => `${nome} — login: ${login} — senha provisória: ${senha}`).join('\n');
-            navigator.clipboard.writeText(txt).then(() => { copiar.textContent = 'Copiado ✓'; });
-        };
-        const fechar = el('button', 'me-secondary', 'Já anotei, esconder');
-        fechar.type = 'button';
-        fechar.onclick = () => { box.innerHTML = ''; box.classList.add('hidden'); };
-        acoes.append(copiar, fechar);
-        box.appendChild(acoes);
-        box.classList.remove('hidden');
-        box.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    }
+    const SENHA_RESET = '1234'; // senha padrão ao resetar (a pessoa cria a dela no próximo acesso)
 
     function senhaStatus(u) {
-        if (u.master) return ['🔒 Só ele troca', 'Somente o próprio master troca a senha dele'];
-        if (u.bloqueado) return ['⛔ Bloqueado', 'Errou a senha 5 vezes; libera em até 15 minutos (ou gere uma senha provisória)'];
-        if (!u.tem_senha) return ['⚠ Sem senha', 'Ainda não consegue entrar: gere uma senha provisória'];
-        return ['✔ Definida', u.ultimo_acesso ? 'Último acesso: ' + formatDateTime(u.ultimo_acesso) : 'Ainda não entrou'];
+        if (u.master) return ['Só ele troca', 'Somente o próprio usuário troca a senha dele'];
+        if (u.bloqueado) return ['Bloqueado', 'Errou a senha 5 vezes; libera em até 15 minutos (ou use Resetar senha)'];
+        if (!u.tem_senha) return ['Sem senha', 'Ainda não consegue entrar: use Resetar senha'];
+        return ['Definida', u.ultimo_acesso ? 'Último acesso: ' + formatDateTime(u.ultimo_acesso) : 'Ainda não entrou'];
     }
 
     function renderUsers() {
@@ -2252,13 +2212,12 @@ Permaneço à disposição para quaisquer esclarecimentos.` },
             (b.master === true) - (a.master === true) || (b.ativo !== false) - (a.ativo !== false) || a.nome.localeCompare(b.nome, 'pt-BR'));
         const semSenha = list.filter(u => !u.master && u.ativo !== false && !u.tem_senha).length;
         const btnTodos = document.getElementById('users-gerar-todos');
-        btnTodos.textContent = `🔑 Gerar senhas provisórias para quem ainda não tem (${semSenha})`;
+        btnTodos.textContent = `Resetar senha de quem ainda não tem (${semSenha}) para 1234`;
         btnTodos.disabled = !semSenha;
         list.forEach(u => {
             const tr = el('tr');
             if (u.ativo === false) tr.className = 'user-inactive';
             const tdNome = el('td', null, u.nome);
-            if (u.master) tdNome.appendChild(el('span', 'user-badge', '👑 Master'));
             if (u.login === getLogin()) tdNome.appendChild(el('span', 'user-badge user-me', 'você'));
             tr.append(tdNome, el('td', 'user-login', u.login));
             const boxes = {};
@@ -2272,37 +2231,39 @@ Permaneço à disposição para quaisquer esclarecimentos.` },
                 tr.appendChild(td);
                 boxes[p] = c;
             });
-            const tdAtivo = el('td', 'user-check');
-            const ativo = document.createElement('input');
-            ativo.type = 'checkbox';
-            ativo.checked = u.ativo !== false;
-            ativo.title = 'Ativo';
-            tdAtivo.appendChild(ativo);
-            tr.appendChild(tdAtivo);
+            tr.appendChild(el('td', 'user-situacao', u.ativo === false ? 'Inativo' : 'Ativo'));
             const [stTxt, stTitle] = senhaStatus(u);
             const tdSenha = el('td', 'user-senha', stTxt);
             tdSenha.title = stTitle;
             tr.appendChild(tdSenha);
             const tdAcao = el('td', 'user-action');
             if (u.master) {
-                Object.values(boxes).concat(ativo).forEach(c => { c.disabled = true; });
-                tdAcao.appendChild(el('span', 'user-locked', '🔒 Protegido'));
+                Object.values(boxes).forEach(c => { c.disabled = true; });
+                tdAcao.appendChild(el('span', 'user-locked', 'Protegido'));
             } else {
                 const btn = el('button', 'me-save user-save', 'Salvar');
                 btn.type = 'button';
                 btn.disabled = true;
+                btn.classList.add('hidden');
                 const changed = () => {
                     const perfis = Object.keys(boxes).filter(p => boxes[p].checked);
-                    btn.disabled = JSON.stringify(perfis) === JSON.stringify(u.perfis || []) && ativo.checked === (u.ativo !== false);
+                    btn.disabled = JSON.stringify(perfis) === JSON.stringify(u.perfis || []);
+                    btn.classList.toggle('hidden', btn.disabled); // "Salvar" só aparece quando algo mudou
                 };
-                Object.values(boxes).concat(ativo).forEach(c => { c.onchange = changed; });
-                btn.onclick = () => saveUserRow(u, Object.keys(boxes).filter(p => boxes[p].checked), ativo.checked);
-                const senhaBtn = el('button', 'me-secondary user-pass', '🔑 Senha provisória');
+                Object.values(boxes).forEach(c => { c.onchange = changed; });
+                btn.onclick = () => saveUserRow(u, Object.keys(boxes).filter(p => boxes[p].checked), u.ativo !== false);
+                const senhaBtn = el('button', 'me-secondary user-pass', 'Resetar senha');
                 senhaBtn.type = 'button';
-                senhaBtn.title = 'Define uma senha provisória (a pessoa cria a dela no próximo acesso)';
+                senhaBtn.title = 'Volta a senha para 1234 (a pessoa cria a dela no próximo acesso)';
                 senhaBtn.disabled = u.ativo === false;
                 senhaBtn.onclick = () => resetUserPassword(u);
-                tdAcao.append(btn, senhaBtn);
+                const ativoBtn = el('button', 'me-secondary user-ativo', u.ativo === false ? 'Reativar' : 'Inativar');
+                ativoBtn.type = 'button';
+                ativoBtn.title = u.ativo === false ? 'Permite que a pessoa volte a entrar' : 'A pessoa não consegue mais entrar; o histórico continua guardado';
+                ativoBtn.onclick = () => toggleUserActive(u);
+                const box = el('div', 'user-action-box');
+                box.append(btn, ativoBtn, senhaBtn);
+                tdAcao.appendChild(box);
             }
             tr.appendChild(tdAcao);
             body.appendChild(tr);
@@ -2317,23 +2278,28 @@ Permaneço à disposição para quaisquer esclarecimentos.` },
             && !confirm('Você está desativando o seu próprio usuário e não vai mais conseguir entrar. Continuar?')) return;
         const ok = await sendAdmin({ acao: 'usuario', novo: false, usuario: { login: u.login, perfis, ativo } },
             cfg => (cfg.usuarios || []).some(x => x.login === u.login && JSON.stringify(x.perfis) === JSON.stringify(perfis) && x.ativo === ativo),
-            `${u.nome}: alterações salvas ✓`, st);
+            `${u.nome}: alterações salvas.`, st);
         if (ok) { renderUsers(); updateAdminUI(); }
+    }
+
+    // Inativar não apaga nada: a pessoa só deixa de conseguir entrar; o histórico continua
+    async function toggleUserActive(u) {
+        const inativar = u.ativo !== false;
+        if (inativar && !confirm(`Inativar ${u.nome}? A pessoa sai do sistema na hora e não consegue mais entrar. O histórico continua guardado.`)) return;
+        await saveUserRow(u, u.perfis || [], !inativar);
     }
 
     async function resetUserPassword(u) {
         const st = document.getElementById('users-status');
-        const senha = askTempPassword(u.nome);
-        if (senha === null) return;
+        if (!confirm(`Resetar a senha de ${u.nome} para 1234? A pessoa sai do sistema e cria uma senha nova no próximo acesso.`)) return;
         st.textContent = 'Salvando...';
         try {
-            await api({ acao: 'senha_provisoria', login: u.login, senha });
-            st.textContent = '';
-            showTempPasswords([[u.nome, u.login, senha]]);
+            await api({ acao: 'senha_provisoria', login: u.login, senha: SENHA_RESET });
             await refreshConfig();
             renderUsers();
+            st.textContent = `Nova senha gerada para ${u.nome}.`;
         } catch (e) {
-            st.textContent = e.status ? 'Não foi possível gerar: ' + e.message + '.' : 'Erro de conexão.';
+            st.textContent = e.status ? 'Não foi possível resetar: ' + e.message + '.' : 'Erro de conexão.';
         }
     }
 
@@ -2341,18 +2307,17 @@ Permaneço à disposição para quaisquer esclarecimentos.` },
         const st = document.getElementById('users-status');
         const alvos = allUsers().filter(u => !u.master && u.ativo !== false && !u.tem_senha);
         if (!alvos.length) return;
-        if (!confirm(`Gerar senhas provisórias para ${alvos.length} pessoa(s) que ainda não têm senha?`)) return;
-        const geradas = [];
+        if (!confirm(`Resetar para 1234 a senha de ${alvos.length} pessoa(s) que ainda não têm senha?`)) return;
+        let ok = 0;
         for (let i = 0; i < alvos.length; i++) {
-            st.textContent = `Gerando ${i + 1} de ${alvos.length}...`;
-            const senha = tempPassword();
-            try { await api({ acao: 'senha_provisoria', login: alvos[i].login, senha }); geradas.push([alvos[i].nome, alvos[i].login, senha]); }
+            st.textContent = `Resetando ${i + 1} de ${alvos.length}...`;
+            try { await api({ acao: 'senha_provisoria', login: alvos[i].login, senha: SENHA_RESET }); ok++; }
             catch (e) { /* segue com os demais */ }
         }
-        st.textContent = geradas.length === alvos.length ? '' : `Atenção: ${alvos.length - geradas.length} não puderam ser geradas. Tente de novo.`;
-        showTempPasswords(geradas);
         try { await refreshConfig(); } catch (e) {}
         renderUsers();
+        st.textContent = ok === alvos.length ? `Nova senha gerada para ${ok} pessoa(s).`
+            : `Nova senha gerada para ${ok} pessoa(s); ${alvos.length - ok} não puderam ser resetadas. Tente de novo.`;
     }
 
     async function createUser() {
@@ -2372,11 +2337,11 @@ Permaneço à disposição para quaisquer esclarecimentos.` },
         const users = allUsers();
         if (users.some(x => x.login === login)) return fail('Já existe um usuário com este login.', loginEl);
         if (users.some(x => x.nome.toLowerCase() === nome.toLowerCase())) return fail('Já existe um usuário com este nome.', nomeEl);
-        if (senhaEl.value && (senhaEl.value.length < 4 || senhaEl.value.length > 72)) return fail('A senha provisória precisa ter de 4 a 72 caracteres (ou deixe em branco para gerar uma).', senhaEl);
-        const senha = senhaEl.value || tempPassword();
+        if (senhaEl.value && (senhaEl.value.length < 4 || senhaEl.value.length > 72)) return fail('A senha precisa ter de 4 a 72 caracteres (ou deixe em branco para usar 1234).', senhaEl);
+        const senha = senhaEl.value || SENHA_RESET;
         const ok = await sendAdmin({ acao: 'usuario', novo: true, usuario: { login, nome, perfis, ativo: true }, senha },
             cfg => (cfg.usuarios || []).some(x => x.login === login && x.nome === nome),
-            `Usuário ${nome} criado ✓`, st);
+            `Usuário ${nome} criado. Senha de primeiro acesso: ${senhaEl.value ? 'a que você digitou' : '1234'}.`, st);
         if (ok) {
             loginEl.value = '';
             nomeEl.value = '';
@@ -2385,7 +2350,6 @@ Permaneço à disposição para quaisquer esclarecimentos.` },
             document.getElementById('nu-chefe').checked = false;
             document.getElementById('nu-atendente').checked = true;
             renderUsers();
-            showTempPasswords([[nome, login, senha]]);
         }
     }
 

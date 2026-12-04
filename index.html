@@ -58,7 +58,7 @@
                onkeyup="if(event.key === 'Enter') document.getElementById('pass-input').focus()">
         <input type="password" id="pass-input" placeholder="Senha" autocomplete="current-password" onkeyup="if(event.key === 'Enter') doLogin()">
         <button id="login-btn" onclick="doLogin()">Entrar</button>
-        <p class="name-hint login-help">Primeiro acesso ou esqueceu a senha? Peça uma senha provisória a um administrador.</p>
+        <p class="name-hint login-help">Primeiro acesso ou esqueceu a senha? Peça a um administrador para resetar sua senha.</p>
         <p id="error-msg" style="color: #e74c3c; font-size: 0.85rem; margin-top: 10px; font-weight: bold;"></p>
     </div>
 </div>
@@ -94,7 +94,7 @@
     <div class="login-box">
         <h2>Trocar senha</h2>
         <p class="name-hint" id="senha-hint"></p>
-        <input type="password" id="senha-atual" placeholder="Senha atual (ou a provisória)" autocomplete="current-password">
+        <input type="password" id="senha-atual" placeholder="Senha atual (ou 1234, se foi resetada)" autocomplete="current-password">
         <input type="password" id="senha-nova" placeholder="Nova senha" autocomplete="new-password">
         <input type="password" id="senha-nova2" placeholder="Repita a nova senha" autocomplete="new-password" onkeyup="if(event.key === 'Enter') doChangePassword()">
         <p class="name-hint">Pelo menos 4 caracteres (letras, números ou o que preferir).</p>
@@ -241,12 +241,12 @@
         <!-- ADMINISTRAÇÃO (Administrador: tudo; Chefe: Painel e Relatórios) -->
         <div id="admin-models" class="hidden admin-panel">
             <div class="adm-tabs" role="tablist">
-                <button type="button" class="adm-tab" data-pane="painel" onclick="showAdminPane('painel')">📊 Painel</button>
-                <button type="button" class="adm-tab" data-pane="relatorios" onclick="showAdminPane('relatorios')">📄 Relatórios</button>
-                <button type="button" class="adm-tab" data-pane="respostas" data-admin-only onclick="showAdminPane('respostas')">✉️ Respostas</button>
-                <button type="button" class="adm-tab" data-pane="links" data-admin-only onclick="showAdminPane('links')">🔗 Links e Documentos</button>
-                <button type="button" class="adm-tab" data-pane="orgaos" data-admin-only onclick="showAdminPane('orgaos')">🏛️ Órgãos</button>
-                <button type="button" class="adm-tab" data-pane="usuarios" data-admin-only onclick="showAdminPane('usuarios')">👥 Usuários</button>
+                <button type="button" class="adm-tab" data-pane="painel" onclick="showAdminPane('painel')">Painel</button>
+                <button type="button" class="adm-tab" data-pane="relatorios" onclick="showAdminPane('relatorios')">Relatórios</button>
+                <button type="button" class="adm-tab" data-pane="respostas" data-admin-only onclick="showAdminPane('respostas')">Respostas</button>
+                <button type="button" class="adm-tab" data-pane="links" data-admin-only onclick="showAdminPane('links')">Links e Documentos</button>
+                <button type="button" class="adm-tab" data-pane="orgaos" data-admin-only onclick="showAdminPane('orgaos')">Órgãos</button>
+                <button type="button" class="adm-tab" data-pane="usuarios" data-admin-only onclick="showAdminPane('usuarios')">Usuários</button>
             </div>
 
             <!-- PAINEL -->
@@ -310,7 +310,7 @@
                     </span>
                     <div class="admin-actions">
                         <button type="button" class="me-save" onclick="generateReport()">Gerar relatório</button>
-                        <button type="button" class="me-secondary" id="rep-pdf" onclick="printReport()" disabled>🖨️ Salvar em PDF / Imprimir</button>
+                        <button type="button" class="me-secondary" id="rep-pdf" onclick="printReport()" disabled>Salvar em PDF / Imprimir</button>
                         <span id="rep-status" class="me-status"></span>
                     </div>
                     <p class="admin-help">Para salvar em PDF: clique em "Salvar em PDF / Imprimir" e, na janela que abrir, escolha o destino "Salvar como PDF".</p>
@@ -410,8 +410,8 @@
                         <input type="text" id="nu-login" class="input-text" placeholder="nome.sobrenome" autocapitalize="off" spellcheck="false" maxlength="60">
                         <label for="nu-nome">Nome (como vai aparecer nos registros)</label>
                         <input type="text" id="nu-nome" class="input-text" placeholder="Ex.: Maria Souza" maxlength="60">
-                        <label for="nu-senha">Senha provisória</label>
-                        <input type="text" id="nu-senha" class="input-text" placeholder="Mínimo 4 caracteres (em branco: o sistema gera uma)" maxlength="72" autocomplete="off" spellcheck="false">
+                        <label for="nu-senha">Senha de primeiro acesso</label>
+                        <input type="text" id="nu-senha" class="input-text" placeholder="Em branco: 1234" maxlength="72" autocomplete="off" spellcheck="false">
                         <label>Perfis</label>
                         <div class="perfis">
                             <label><input type="checkbox" id="nu-admin"> Administrador</label>
@@ -419,7 +419,7 @@
                             <label><input type="checkbox" id="nu-chefe"> Chefe</label>
                         </div>
                     </div>
-                    <p class="admin-help"><strong>Administrador:</strong> acessa toda a Administração. <strong>Chefe:</strong> acessa o Painel e os Relatórios. <strong>Atendente:</strong> usa o sistema de respostas. Você define uma <strong>senha provisória</strong> (mínimo 4 caracteres) ou deixa em branco para o sistema gerar; a pessoa cria a própria senha no primeiro acesso. O nome não pode ser alterado depois.</p>
+                    <p class="admin-help"><strong>Administrador:</strong> acessa toda a Administração. <strong>Chefe:</strong> acessa o Painel e os Relatórios. <strong>Atendente:</strong> usa o sistema de respostas. Se a senha ficar em branco, o primeiro acesso é com <strong>1234</strong> (ou digite outra, com pelo menos 4 caracteres); a pessoa cria a própria senha ao entrar. O nome não pode ser alterado depois.</p>
                     <div class="admin-actions">
                         <button type="button" class="me-save" onclick="createUser()">Criar usuário</button>
                         <span id="nu-status" class="me-status"></span>
@@ -429,16 +429,15 @@
                     <h2>Equipe</h2>
                     <div class="table-wrap">
                         <table class="users-table">
-                            <thead><tr><th>Nome</th><th>Login</th><th>Administrador</th><th>Atendente</th><th>Chefe</th><th>Ativo</th><th>Senha</th><th></th></tr></thead>
+                            <thead><tr><th>Nome</th><th>Login</th><th>Administrador</th><th>Atendente</th><th>Chefe</th><th>Situação</th><th>Senha</th><th></th></tr></thead>
                             <tbody id="users-body"></tbody>
                         </table>
                     </div>
                     <div class="admin-actions">
-                        <button type="button" class="me-secondary" id="users-gerar-todos" onclick="generateAllPasswords()">🔑 Gerar senhas provisórias para quem ainda não tem</button>
+                        <button type="button" class="me-secondary" id="users-gerar-todos" onclick="generateAllPasswords()">Resetar senha de quem ainda não tem (1234)</button>
                     </div>
-                    <p class="admin-help">Usuário desativado não consegue mais entrar e sai na hora de todos os computadores. O histórico dele continua guardado. Ninguém vê a senha de ninguém: quem esquecer recebe uma senha provisória nova.</p>
+                    <p class="admin-help">Usuário inativado não consegue mais entrar e sai na hora de todos os computadores. O histórico dele continua guardado. Ninguém vê a senha de ninguém: quem esquecer tem a senha resetada para <strong>1234</strong> e cria uma nova ao entrar.</p>
                     <p id="users-status" class="me-status"></p>
-                    <div id="users-senhas" class="senhas-box hidden"></div>
                 </section>
             </div>
         </div>

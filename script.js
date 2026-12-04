@@ -541,8 +541,10 @@ Permaneço à disposição para quaisquer esclarecimentos.` },
             const status = document.getElementById('status');
             // Registra se: a resposta não tem campos, algum campo foi preenchido, ou o texto foi editado
             if (inputsFilled() || isEdited(currentSystem, currentModel, text)) {
-                registerUse(currentSystem, currentModel, text);
-                status.innerText = "Copiado com sucesso!";
+                const registered = registerUse(currentSystem, currentModel, text);
+                status.innerText = registered
+                    ? "Copiado com sucesso!"
+                    : "Copiado! (já registrado há pouco, sem alterações)";
             } else {
                 status.innerText = "Copiado! (não registrado: preencha os campos)";
             }
@@ -863,7 +865,19 @@ Permaneço à disposição para quaisquer esclarecimentos.` },
     // Respostas com campos enviam o texto com as senhas escondidas.
     const METRICS_QUEUE_KEY = 'metricas_pendentes';
     let metricsSending = false;
-    let lastCopy = null; // evita registrar a mesma resposta, sem alteração, em menos de 15s
+    // Evita registros duplicados: guarda, por resposta (sistema|modelo), o último texto registrado e quando.
+    // Respostas com campos: não registra de novo em até 5 min se nada mudou. Sem campos: 15s.
+    const LAST_REG_KEY = 'ultimos_registros';
+    const DEDUP_INPUTS_MS = 5 * 60 * 1000;
+    const DEDUP_PLAIN_MS = 15 * 1000;
+    let lastRegs = {};
+    try { lastRegs = JSON.parse(localStorage.getItem(LAST_REG_KEY)) || {}; } catch (e) { lastRegs = {}; }
+
+    function saveLastRegs() {
+        const now = Date.now();
+        Object.keys(lastRegs).forEach(k => { if (now - lastRegs[k].ts > DEDUP_INPUTS_MS) delete lastRegs[k]; });
+        try { localStorage.setItem(LAST_REG_KEY, JSON.stringify(lastRegs)); } catch (e) {}
+    }
 
     function getModelLabel(sys, mod) {
         const btn = document.querySelector(`#${sys}-models .model-btn[onclick*="'${mod}'"]`);
@@ -887,8 +901,15 @@ Permaneço à disposição para quaisquer esclarecimentos.` },
 
     function registerUse(sys, mod, text) {
         const now = Date.now();
-        if (lastCopy && lastCopy.sys === sys && lastCopy.mod === mod && lastCopy.text === text && now - lastCopy.ts < 15000) return;
-        lastCopy = { sys, mod, text, ts: now };
+        const key = sys + '|' + mod;
+        const config = database[sys] && database[sys][mod];
+        const hasInputs = !!(config && config.inputs && config.inputs.length);
+        const windowMs = hasInputs ? DEDUP_INPUTS_MS : DEDUP_PLAIN_MS;
+        const prev = lastRegs[key];
+        // Mesmo texto (nenhum campo, caixa ou edição mudou) dentro da janela: não registra de novo
+        if (prev && prev.text === text && now - prev.ts < windowMs) return false;
+        lastRegs[key] = { text, ts: now };
+        saveLastRegs();
         // Só grava o texto quando ele difere do padrão (campos preenchidos ou edição manual).
         // Texto padrão sem alteração não é gravado: apenas conta o uso.
         const saveText = isEdited(sys, mod, text);
@@ -904,6 +925,7 @@ Permaneço à disposição para quaisquer esclarecimentos.` },
         });
         saveMetricsQueue(q);
         flushMetrics();
+        return true;
     }
 
     function loadMetricsQueue() {

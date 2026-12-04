@@ -41,14 +41,24 @@
     <span class="switch"></span>
 </button>
 
+<!-- ADMINISTRAÇÃO (abaixo da saudação; só aparece para administradores) -->
+<button id="btn-admin" class="admin-pill hidden" onclick="showSystem('admin')" title="Administração">
+    <span class="admin-pill-icon">⚙</span>
+    <span class="admin-pill-text">Administração</span>
+</button>
+
 <!-- OVERLAY PARA FECHAR MENU -->
 <div id="menu-overlay" onclick="closeMenu()"></div>
 
 <div id="login-overlay">
     <div class="login-box">
         <h2>Acesso Restrito</h2>
-        <input type="password" id="pass-input" placeholder="Digite a senha..." onkeyup="if(event.key === 'Enter') checkPass()">
-        <button onclick="checkPass()">Entrar</button>
+        <p class="name-hint">Entre com seu login do SEI e a sua senha do Gerador de Respostas.</p>
+        <input type="text" id="login-user" placeholder="Login (ex.: nome.sobrenome)" autocomplete="username" autocapitalize="off" spellcheck="false"
+               onkeyup="if(event.key === 'Enter') document.getElementById('pass-input').focus()">
+        <input type="password" id="pass-input" placeholder="Senha" autocomplete="current-password" onkeyup="if(event.key === 'Enter') doLogin()">
+        <button id="login-btn" onclick="doLogin()">Entrar</button>
+        <p class="name-hint login-help">Primeiro acesso ou esqueceu a senha? Peça uma senha provisória a um administrador.</p>
         <p id="error-msg" style="color: #e74c3c; font-size: 0.85rem; margin-top: 10px; font-weight: bold;"></p>
     </div>
 </div>
@@ -65,19 +75,32 @@
     <button class="tab-btn" id="btn-documentos" onclick="showSystem('documentos')">Documentos</button>
     <button class="tab-btn" id="btn-utilidades" onclick="showSystem('utilidades')">Utilidades (Links)</button>
     <button class="tab-btn" id="btn-notas" onclick="showSystem('notas')">Bloco de Notas</button>
-    <button id="attendant-btn" class="attendant-btn" onclick="askAttendant(true)" title="Clique para trocar de usuário">👤 <span id="attendant-name">Identificar-se</span></button>
+    <button id="attendant-btn" class="attendant-btn" onclick="openAccount()" title="Sua conta: trocar senha ou sair">👤 <span id="attendant-name">Entrar</span></button>
 </nav>
 
-<!-- IDENTIFICAÇÃO DO ATENDENTE -->
-<div id="name-overlay" class="hidden">
+<!-- SUA CONTA -->
+<div id="conta-overlay" class="hidden" onclick="if (event.target === this) closeAccount()">
     <div class="login-box">
-        <h2>Identificação</h2>
-        <p class="name-hint">Digite seu login do SEI.</p>
-        <input type="text" id="sei-login-input" placeholder="ex.: nome.sobrenome" autocomplete="username" autocapitalize="off" spellcheck="false"
-               onkeyup="if(event.key === 'Enter') submitSeiLogin()">
-        <button onclick="submitSeiLogin()">Entrar</button>
-        <button id="name-cancel" class="name-secondary hidden" onclick="closeNameOverlay()">Cancelar</button>
-        <p id="sei-login-error" style="color: #e74c3c; font-size: 0.85rem; margin-top: 10px; font-weight: bold;"></p>
+        <h2 id="conta-nome"></h2>
+        <p class="name-hint" id="conta-info"></p>
+        <button onclick="closeAccount(); showChangePassword(false)">🔑 Trocar minha senha</button>
+        <button class="name-secondary" onclick="logout()">🚪 Sair</button>
+        <button class="name-secondary" onclick="closeAccount()">Fechar</button>
+    </div>
+</div>
+
+<!-- TROCA DE SENHA -->
+<div id="senha-overlay" class="hidden">
+    <div class="login-box">
+        <h2>Trocar senha</h2>
+        <p class="name-hint" id="senha-hint"></p>
+        <input type="password" id="senha-atual" placeholder="Senha atual (ou a provisória)" autocomplete="current-password">
+        <input type="password" id="senha-nova" placeholder="Nova senha" autocomplete="new-password">
+        <input type="password" id="senha-nova2" placeholder="Repita a nova senha" autocomplete="new-password" onkeyup="if(event.key === 'Enter') doChangePassword()">
+        <p class="name-hint">Pelo menos 4 caracteres (letras, números ou o que preferir).</p>
+        <button onclick="doChangePassword()">Salvar nova senha</button>
+        <button id="senha-cancel" class="name-secondary" onclick="closeChangePassword()">Cancelar</button>
+        <p id="senha-error" style="color: #e74c3c; font-size: 0.85rem; margin-top: 10px; font-weight: bold;"></p>
     </div>
 </div>
 
@@ -213,6 +236,211 @@
             </div>
             <div id="hist-filters" class="hist-filters"></div>
             <div id="hist-list"></div>
+        </div>
+
+        <!-- ADMINISTRAÇÃO (Administrador: tudo; Chefe: Painel e Relatórios) -->
+        <div id="admin-models" class="hidden admin-panel">
+            <div class="adm-tabs" role="tablist">
+                <button type="button" class="adm-tab" data-pane="painel" onclick="showAdminPane('painel')">📊 Painel</button>
+                <button type="button" class="adm-tab" data-pane="relatorios" onclick="showAdminPane('relatorios')">📄 Relatórios</button>
+                <button type="button" class="adm-tab" data-pane="respostas" data-admin-only onclick="showAdminPane('respostas')">✉️ Respostas</button>
+                <button type="button" class="adm-tab" data-pane="links" data-admin-only onclick="showAdminPane('links')">🔗 Links e Documentos</button>
+                <button type="button" class="adm-tab" data-pane="orgaos" data-admin-only onclick="showAdminPane('orgaos')">🏛️ Órgãos</button>
+                <button type="button" class="adm-tab" data-pane="usuarios" data-admin-only onclick="showAdminPane('usuarios')">👥 Usuários</button>
+            </div>
+
+            <!-- PAINEL -->
+            <div class="adm-pane" data-pane="painel">
+                <div class="period-bar">
+                    <label for="dash-period">Período</label>
+                    <select id="dash-period" class="input-text" onchange="onPeriodChange('dash')">
+                        <option value="hoje">Hoje</option>
+                        <option value="7">Últimos 7 dias</option>
+                        <option value="30" selected>Últimos 30 dias</option>
+                        <option value="mes">Este mês</option>
+                        <option value="mes_ant">Mês passado</option>
+                        <option value="90">Últimos 90 dias</option>
+                        <option value="ano">Este ano</option>
+                        <option value="custom">Escolher datas...</option>
+                    </select>
+                    <span id="dash-custom" class="period-custom hidden">
+                        <input type="date" id="dash-de" class="input-text" onchange="onPeriodChange('dash')"> até
+                        <input type="date" id="dash-ate" class="input-text" onchange="onPeriodChange('dash')">
+                    </span>
+                    <button type="button" class="me-secondary" onclick="loadDashboard(true)">⟳ Atualizar</button>
+                    <span id="dash-status" class="me-status"></span>
+                </div>
+                <div id="dash-kpis" class="kpis"></div>
+                <div class="dash-grid">
+                    <section class="dash-card"><h3>Chamados por sistema</h3><div id="dash-sistemas"></div></section>
+                    <section class="dash-card"><h3>Chamados por atendente</h3><div id="dash-atendentes"></div></section>
+                    <section class="dash-card dash-wide"><h3>Chamados por tipo de resposta</h3><div id="dash-tipos"></div></section>
+                    <section class="dash-card dash-wide"><h3>Chamados por dia</h3><div id="dash-dias"></div></section>
+                </div>
+                <p class="admin-help">Cada resposta copiada e registrada no sistema conta como 1 chamado.</p>
+            </div>
+
+            <!-- RELATÓRIOS -->
+            <div class="adm-pane" data-pane="relatorios">
+                <section class="admin-section report-form">
+                    <label for="rep-tipo">Modelo de relatório</label>
+                    <select id="rep-tipo" class="input-text" onchange="onReportTypeChange()">
+                        <option value="geral">Relatório geral do período</option>
+                        <option value="atendente">Relatório individual do atendente</option>
+                        <option value="sistema">Relatório por sistema</option>
+                        <option value="equipe">Produtividade da equipe (atendente × sistema)</option>
+                        <option value="qualidade">Qualidade dos modelos (respostas editadas à mão)</option>
+                    </select>
+                    <label for="rep-alvo" id="rep-alvo-label" class="hidden">Atendente</label>
+                    <select id="rep-alvo" class="input-text hidden"></select>
+                    <label for="rep-period">Período</label>
+                    <select id="rep-period" class="input-text" onchange="onPeriodChange('rep')">
+                        <option value="hoje">Hoje</option>
+                        <option value="7">Últimos 7 dias</option>
+                        <option value="30" selected>Últimos 30 dias</option>
+                        <option value="mes">Este mês</option>
+                        <option value="mes_ant">Mês passado</option>
+                        <option value="90">Últimos 90 dias</option>
+                        <option value="ano">Este ano</option>
+                        <option value="custom">Escolher datas...</option>
+                    </select>
+                    <span id="rep-custom" class="period-custom hidden">
+                        <input type="date" id="rep-de" class="input-text" onchange="onPeriodChange('rep')"> até
+                        <input type="date" id="rep-ate" class="input-text" onchange="onPeriodChange('rep')">
+                    </span>
+                    <div class="admin-actions">
+                        <button type="button" class="me-save" onclick="generateReport()">Gerar relatório</button>
+                        <button type="button" class="me-secondary" id="rep-pdf" onclick="printReport()" disabled>🖨️ Salvar em PDF / Imprimir</button>
+                        <span id="rep-status" class="me-status"></span>
+                    </div>
+                    <p class="admin-help">Para salvar em PDF: clique em "Salvar em PDF / Imprimir" e, na janela que abrir, escolha o destino "Salvar como PDF".</p>
+                </section>
+                <div id="report-view" class="report-view hidden">
+                    <div id="report-doc" class="report-doc"></div>
+                </div>
+            </div>
+
+            <!-- RESPOSTAS -->
+            <div class="adm-pane" data-pane="respostas">
+                <section class="admin-section">
+                    <h2>Textos das respostas</h2>
+                    <div class="me-pick">
+                        <label for="me-sys">Sistema</label>
+                        <select id="me-sys" class="input-text" onchange="onEditorSystemChange()"></select>
+                        <label for="me-mod">Modelo</label>
+                        <select id="me-mod" class="input-text" onchange="onEditorModelChange()"></select>
+                    </div>
+                    <button type="button" class="adm-add" onclick="startNewResponse()">+ Nova resposta neste sistema</button>
+                    <div id="model-editor" class="model-editor">
+                        <div class="me-head">
+                            <strong id="me-title"></strong>
+                            <span id="me-info" class="me-info"></span>
+                        </div>
+
+                        <!-- Só para respostas novas: nome do botão e campos -->
+                        <div id="me-def" class="me-def hidden">
+                            <label for="me-name">Nome do botão</label>
+                            <input type="text" id="me-name" class="input-text" maxlength="80" placeholder="Ex.: Liberação de Acesso" oninput="checkEditorFields()">
+                            <label>Campos que o atendente preenche <span class="admin-help">(opcional, até 10)</span></label>
+                            <div id="me-def-rows" class="adm-list"></div>
+                            <button type="button" class="adm-add" id="me-def-add" onclick="addDefRow()">+ Adicionar campo</button>
+                        </div>
+
+                        <p class="admin-help">Campos do modelo (clique para inserir no texto). Eles são trocados pelo que o atendente preencher. A saudação automática continua funcionando quando o texto começa com "Prezado(a),".</p>
+                        <div id="me-fields" class="me-fields"></div>
+                        <textarea id="me-text" class="preview-area me-text" oninput="checkEditorFields()"></textarea>
+                        <p id="me-warn" class="me-warn"></p>
+                        <div class="admin-actions">
+                            <button type="button" class="me-save" onclick="saveModelText()">Salvar texto</button>
+                            <button type="button" class="me-secondary" onclick="discardModelEdits()">Descartar alterações</button>
+                            <button type="button" class="me-secondary" id="me-restore" onclick="restoreModelDefault()">Voltar ao texto original</button>
+                            <button type="button" class="me-danger hidden" id="me-delete" onclick="deleteCustomResponse()">Excluir resposta</button>
+                            <span id="me-status" class="me-status"></span>
+                        </div>
+                        <details id="me-versions" class="me-versions" ontoggle="if (this.open) loadVersions()">
+                            <summary>Versões anteriores</summary>
+                            <div id="me-versions-list"></div>
+                        </details>
+                    </div>
+                </section>
+            </div>
+
+            <!-- LINKS E DOCUMENTOS -->
+            <div class="adm-pane" data-pane="links">
+                <section class="admin-section">
+                    <h2>Links (aba Utilidades)</h2>
+                    <div id="adm-util" class="adm-list"></div>
+                    <button type="button" class="adm-add" onclick="admAddRow('util')">+ Adicionar link</button>
+                </section>
+
+                <section class="admin-section">
+                    <h2>Documentos</h2>
+                    <p class="admin-help">Endereço: um arquivo do site (ex.: documentos/arquivo.pdf) ou um link https (ex.: Google Drive). Arquivos novos do site precisam ser enviados para a pasta "documentos" do GitHub.</p>
+                    <div id="adm-docs" class="adm-list"></div>
+                    <button type="button" class="adm-add" onclick="admAddRow('docs')">+ Adicionar documento</button>
+                </section>
+
+                <div class="admin-actions">
+                    <button type="button" class="me-save" onclick="saveLinks()">Salvar links e documentos</button>
+                    <span id="adm-links-status" class="me-status"></span>
+                </div>
+                <p id="adm-links-info" class="admin-info"></p>
+            </div>
+
+            <!-- ÓRGÃOS -->
+            <div class="adm-pane" data-pane="orgaos">
+                <section class="admin-section">
+                    <h2>Órgãos</h2>
+                    <p class="admin-help">Um órgão por linha. É a lista de sugestões dos campos "UG" (GRP) e "Órgão" (Abertura Demanda BD).</p>
+                    <textarea id="adm-orgaos" class="adm-orgaos" spellcheck="false"></textarea>
+                    <div class="admin-actions">
+                        <button type="button" class="me-save" onclick="saveOrgaos()">Salvar órgãos</button>
+                        <span id="adm-orgaos-status" class="me-status"></span>
+                    </div>
+                    <p id="adm-orgaos-info" class="admin-info"></p>
+                </section>
+            </div>
+
+            <!-- USUÁRIOS -->
+            <div class="adm-pane" data-pane="usuarios">
+                <section class="admin-section">
+                    <h2>Criar usuário</h2>
+                    <div class="user-form">
+                        <label for="nu-login">Login do SEI</label>
+                        <input type="text" id="nu-login" class="input-text" placeholder="nome.sobrenome" autocapitalize="off" spellcheck="false" maxlength="60">
+                        <label for="nu-nome">Nome (como vai aparecer nos registros)</label>
+                        <input type="text" id="nu-nome" class="input-text" placeholder="Ex.: Maria Souza" maxlength="60">
+                        <label for="nu-senha">Senha provisória</label>
+                        <input type="text" id="nu-senha" class="input-text" placeholder="Mínimo 4 caracteres (em branco: o sistema gera uma)" maxlength="72" autocomplete="off" spellcheck="false">
+                        <label>Perfis</label>
+                        <div class="perfis">
+                            <label><input type="checkbox" id="nu-admin"> Administrador</label>
+                            <label><input type="checkbox" id="nu-atendente" checked> Atendente</label>
+                            <label><input type="checkbox" id="nu-chefe"> Chefe</label>
+                        </div>
+                    </div>
+                    <p class="admin-help"><strong>Administrador:</strong> acessa toda a Administração. <strong>Chefe:</strong> acessa o Painel e os Relatórios. <strong>Atendente:</strong> usa o sistema de respostas. Você define uma <strong>senha provisória</strong> (mínimo 4 caracteres) ou deixa em branco para o sistema gerar; a pessoa cria a própria senha no primeiro acesso. O nome não pode ser alterado depois.</p>
+                    <div class="admin-actions">
+                        <button type="button" class="me-save" onclick="createUser()">Criar usuário</button>
+                        <span id="nu-status" class="me-status"></span>
+                    </div>
+                </section>
+                <section class="admin-section">
+                    <h2>Equipe</h2>
+                    <div class="table-wrap">
+                        <table class="users-table">
+                            <thead><tr><th>Nome</th><th>Login</th><th>Administrador</th><th>Atendente</th><th>Chefe</th><th>Ativo</th><th>Senha</th><th></th></tr></thead>
+                            <tbody id="users-body"></tbody>
+                        </table>
+                    </div>
+                    <div class="admin-actions">
+                        <button type="button" class="me-secondary" id="users-gerar-todos" onclick="generateAllPasswords()">🔑 Gerar senhas provisórias para quem ainda não tem</button>
+                    </div>
+                    <p class="admin-help">Usuário desativado não consegue mais entrar e sai na hora de todos os computadores. O histórico dele continua guardado. Ninguém vê a senha de ninguém: quem esquecer recebe uma senha provisória nova.</p>
+                    <p id="users-status" class="me-status"></p>
+                    <div id="users-senhas" class="senhas-box hidden"></div>
+                </section>
+            </div>
         </div>
 
         <div id="workspace-area">

@@ -755,7 +755,7 @@ Permaneço à disposição para quaisquer esclarecimentos.` },
 
     /* ===================== LOGIN (usuário e senha de cada pessoa) =====================
        A senha nunca fica no site: o servidor confere e devolve um "crachá" (token)
-       que vale até o fim do dia. Todas as permissões são conferidas no servidor. */
+       que vale até a próxima segunda-feira. Todas as permissões são conferidas no servidor. */
     const API_URL = 'https://respostas-api.isaias-chaves86.workers.dev/'; // endereço da API (Cloudflare Workers)
     const SESSION_KEY = 'sessao_v2';
     let session = loadSession(); // { token, expira, usuario: { login, nome, perfis, master, trocar_senha } }
@@ -876,7 +876,7 @@ Permaneço à disposição para quaisquer esclarecimentos.` },
         if (st) { st.innerText = `Bem-vindo(a), ${getAttendant()}!`; setTimeout(() => { st.innerText = ''; }, 2500); }
     }
 
-    // Sessão vencida (fim do dia) ou encerrada: pede login de novo; nada da fila se perde
+    // Sessão vencida (toda segunda-feira) ou encerrada: pede login de novo; nada da fila se perde
     function sessionExpired() {
         if (!session) return;
         saveSession(null);
@@ -1084,9 +1084,9 @@ Permaneço à disposição para quaisquer esclarecimentos.` },
     function updateHistoryStats(stats) {
         const s = stats || {};
         document.getElementById('hist-today').textContent = s.hoje != null ? s.hoje : '–';
-        document.getElementById('hist-7d').textContent = s.d7 != null ? s.d7 : '–';
-        document.getElementById('hist-30d').textContent = s.d30 != null ? s.d30 : '–';
-        document.getElementById('hist-90d').textContent = s.d90 != null ? s.d90 : '–';
+        document.getElementById('hist-week').textContent = s.semana != null ? s.semana : '–';
+        document.getElementById('hist-month').textContent = s.mes != null ? s.mes : '–';
+        document.getElementById('hist-all').textContent = s.total != null ? s.total : '–';
     }
 
     // reset = true ao entrar na aba / trocar Eu-Equipe: limpa a busca e o filtro
